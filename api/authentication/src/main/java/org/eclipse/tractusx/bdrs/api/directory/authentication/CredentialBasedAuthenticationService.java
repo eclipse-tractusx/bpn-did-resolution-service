@@ -24,6 +24,7 @@ import com.nimbusds.jwt.SignedJWT;
 import org.eclipse.edc.api.auth.spi.AuthenticationService;
 import org.eclipse.edc.iam.verifiablecredentials.spi.VerifiableCredentialValidationService;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat;
+import org.eclipse.edc.iam.verifiablecredentials.spi.model.DataModelVersion;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiablePresentation;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiablePresentationContainer;
 import org.eclipse.edc.spi.EdcException;
@@ -100,7 +101,7 @@ public class CredentialBasedAuthenticationService implements AuthenticationServi
                             return Result.failure("No credentials in Verifiable Presentation");
                         }
                         return verifiableCredentialValidationService.validate(
-                                List.of(new VerifiablePresentationContainer(token, CredentialFormat.VC1_0_JWT, pres)),
+                                List.of(new VerifiablePresentationContainer(token, formatOf(pres), pres)),
                                 audience,
                                 new MustHaveMemberhipCredentialRule());
                     })
@@ -113,6 +114,14 @@ public class CredentialBasedAuthenticationService implements AuthenticationServi
             monitor.severe("Unexpected error during credential validation: %s".formatted(e.getMessage()), e);
             return false;
         }
+    }
+
+    /**
+     * The format the presentation is secured with: VCDM 2.0 presentations are JOSE-secured (enveloped credentials),
+     * VCDM 1.1 presentations are JWTs with a 'vp' claim.
+     */
+    private static CredentialFormat formatOf(VerifiablePresentation presentation) {
+        return presentation.getDataModelVersion() == DataModelVersion.V_2_0 ? CredentialFormat.VC2_0_JOSE : CredentialFormat.VC1_0_JWT;
     }
 
     /**

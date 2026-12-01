@@ -44,6 +44,7 @@ import org.eclipse.edc.token.spi.TokenValidationRulesRegistry;
 import org.eclipse.edc.token.spi.TokenValidationService;
 import org.eclipse.edc.transform.spi.TypeTransformerRegistry;
 import org.eclipse.edc.verifiablecredentials.jwt.JwtPresentationVerifier;
+import org.eclipse.edc.verifiablecredentials.jwt.Vcdm20JosePresentationVerifier;
 import org.eclipse.edc.web.spi.WebService;
 
 import java.time.Clock;
@@ -66,6 +67,8 @@ public class CredentialBasedAuthenticationExtension implements ServiceExtension 
     private long revocationCacheValidity;
     @Setting(key = "edc.iam.credential.revocation.mimetype", description = "A comma-separated list of accepted content types of the revocation list credential.", defaultValue = "*/*")
     private String contentTypes;
+    @Setting(key = "edc.iam.presentation.binding.required", description = "Rejects VCDM 2.0 presentations that are not bound to an audience ('aud'). If disabled, the audience is only checked when present.", defaultValue = "false")
+    private boolean requirePresentationBinding;
 
     @Inject
     private WebService webService;
@@ -99,7 +102,9 @@ public class CredentialBasedAuthenticationExtension implements ServiceExtension 
     public void initialize(ServiceExtensionContext context) {
         // the DidPublicKeyResolver has a dependency onto the KeyParserRegistry, so that must be created in a separate ext -> KeyParserRegistryExtension
         var jwtVerifier = new JwtPresentationVerifier(typeManager, JSON_LD, tokenValidationService, rulesRegistry, didPublicKeyResolver);
-        var presentationVerifier = new MultiFormatPresentationVerifier(jwtVerifier);
+        // VCDM 2.0 presentations secured with JOSE, as IdentityHub 1.0 issues them (enveloped credentials)
+        var vcdm20Verifier = new Vcdm20JosePresentationVerifier(context.getMonitor(), tokenValidationService, rulesRegistry, didPublicKeyResolver, requirePresentationBinding);
+        var presentationVerifier = new MultiFormatPresentationVerifier(jwtVerifier, vcdm20Verifier);
 
         var acceptedContentTypes = List.of(contentTypes.split(","));
         revocationServiceRegistry.addService(StatusList2021Status.TYPE, new StatusList2021RevocationService(typeManager.getMapper(), revocationCacheValidity, acceptedContentTypes, httpClient, tokenValidationService, didPublicKeyResolver));
