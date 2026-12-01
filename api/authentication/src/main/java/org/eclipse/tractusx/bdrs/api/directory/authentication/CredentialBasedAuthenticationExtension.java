@@ -27,7 +27,6 @@ import org.eclipse.edc.iam.decentralizedclaims.service.verification.MultiFormatP
 import org.eclipse.edc.iam.decentralizedclaims.spi.SecureTokenService;
 import org.eclipse.edc.iam.did.spi.resolution.DidPublicKeyResolver;
 import org.eclipse.edc.iam.verifiablecredentials.VerifiableCredentialValidationServiceImpl;
-import org.eclipse.edc.iam.verifiablecredentials.revocation.bitstring.BitstringStatusListRevocationService;
 import org.eclipse.edc.iam.verifiablecredentials.revocation.statuslist2021.StatusList2021RevocationService;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.RevocationServiceRegistry;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.revocation.bitstringstatuslist.BitstringStatusListStatus;
@@ -108,7 +107,10 @@ public class CredentialBasedAuthenticationExtension implements ServiceExtension 
 
         var acceptedContentTypes = List.of(contentTypes.split(","));
         revocationServiceRegistry.addService(StatusList2021Status.TYPE, new StatusList2021RevocationService(typeManager.getMapper(), revocationCacheValidity, acceptedContentTypes, httpClient, tokenValidationService, didPublicKeyResolver));
-        revocationServiceRegistry.addService(BitstringStatusListStatus.TYPE, new BitstringStatusListRevocationService(typeManager.getMapper(), revocationCacheValidity, acceptedContentTypes, httpClient, tokenValidationService, didPublicKeyResolver));
+        // reads VCDM 1.1 and VCDM 2.0 (application/vc+jwt) status list credentials
+        var bitstringRevocationService = new Vcdm20BitstringStatusListRevocationService(typeManager.getMapper(), revocationCacheValidity,
+                acceptedContentTypes, httpClient, tokenValidationService, didPublicKeyResolver, clock);
+        revocationServiceRegistry.addService(BitstringStatusListStatus.TYPE, bitstringRevocationService);
         var validationService = new VerifiableCredentialValidationServiceImpl(presentationVerifier, trustedIssuerRegistry, revocationServiceRegistry, clock, typeManager.getMapper());
 
         var authService = new CredentialBasedAuthenticationService(context.getMonitor(), typeManager.getMapper(), validationService, typeTransformerRegistry);
