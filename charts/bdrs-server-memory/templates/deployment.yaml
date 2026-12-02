@@ -18,7 +18,8 @@
   #  License for the specific language governing permissions and limitations
   #  under the License.
   #
-  #  SPDX-License-Identifier: Apache-2.0
+  #  SPDX-License-Identifier: Apache-2.0 AND CC0-1.0
+  #  Assisted-by: GitHub Copilot (Claude-Opus-5.5)
   #
 
 ---
@@ -177,6 +178,10 @@ spec:
             - name: "EDC_IAM_TRUSTED-ISSUER_{{$index}}-ISSUER_ID"
               value: {{ $issuer | quote }}
             {{- end }}
+            {{- end }}
+            {{- with .Values.server.revocationMimetype }}
+            - name: "EDC_IAM_CREDENTIAL_REVOCATION_MIMETYPE"
+              value: {{ join "," . | quote }}
             {{- end }}
 
             ######################################
