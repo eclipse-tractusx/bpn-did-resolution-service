@@ -108,6 +108,9 @@ server:
   # -- Configures the trusted issuers for this runtime. Must not be empty.
   trustedIssuers: []
 
+  # -- Accepted content types of status list (revocation) credentials, joined with "," into `EDC_IAM_CREDENTIAL_REVOCATION_MIMETYPE`. Status list credentials are parsed as plain JSON only if this is exactly `["application/json"]`, any other value (e.g. `["application/vc+jwt"]`) expects a signed JWT. If empty, the BDRS default `application/json` applies.
+  revocationMimetype: []
+
   service:
     # -- [Service type](https://kubernetes.io/docs/concepts/services-networking/service/#publishing-services-service-types) to expose the running application on a set of Pods as a network service.
     type: ClusterIP

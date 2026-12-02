@@ -42,6 +42,8 @@ import org.eclipse.edc.spi.system.configuration.ConfigFactory;
 import org.eclipse.edc.verifiablecredentials.jwt.JwtCreationUtils;
 import org.eclipse.edc.web.spi.ApiErrorDetail;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -97,11 +99,23 @@ public class DirectoryEndToEndTest {
                     )
     );
 
+    private static final StatusListServer STATUS_LIST_SERVER = new StatusListServer();
+
     private final String issuerId = "did:web:some-issuer";
     private final String holderId = "did:web:bdrs-client";
     private ECKey vcIssuerKey;
     private ECKey vpHolderKey;
     private ObjectMapper mapper;
+
+    @BeforeAll
+    static void startStatusListServer() {
+        STATUS_LIST_SERVER.start();
+    }
+
+    @AfterAll
+    static void stopStatusListServer() {
+        STATUS_LIST_SERVER.stop();
+    }
 
     @BeforeEach
     void setUp() throws JOSEException {
@@ -305,6 +319,43 @@ public class DirectoryEndToEndTest {
         seedServer(BPN1, DID1);
         getBpnDirectory(apiRequest().header("Authorization", "Bearer " + vpJwt))
                 .statusCode(401);
+    }
+
+    @DisplayName("Accept a MembershipCredential whose status list credential is served as plain JSON")
+    @Test
+    void getDirectory_statusListAsJson_notRevoked() throws IOException {
+        registerDids();
+        var statusListUrl = STATUS_LIST_SERVER.statusListUrl();
+        STATUS_LIST_SERVER.respondWith("application/json", StatusListServer.statusListCredential(issuerId, statusListUrl));
+
+        seedServer(BPN1, DID1);
+        var bytes = getBpnDirectory(apiRequest().header("Authorization", "Bearer " + presentationWithStatus(statusListUrl)))
+                .statusCode(200)
+                .extract().response().asByteArray();
+
+        assertThat(deserialize(bytes)).containsEntry(BPN1, DID1);
+        assertThat(STATUS_LIST_SERVER.receivedAcceptHeaders()).isNotEmpty().allMatch("application/json"::equals);
+    }
+
+    @DisplayName("Reject a revoked MembershipCredential whose status list credential is served as plain JSON")
+    @Test
+    void getDirectory_statusListAsJson_revoked() throws IOException {
+        registerDids();
+        var statusListUrl = STATUS_LIST_SERVER.statusListUrl();
+        STATUS_LIST_SERVER.respondWith("application/json", StatusListServer.statusListCredential(issuerId, statusListUrl, 1));
+
+        seedServer(BPN1, DID1);
+        getBpnDirectory(apiRequest().header("Authorization", "Bearer " + presentationWithStatus(statusListUrl)))
+                .statusCode(401);
+
+        assertThat(STATUS_LIST_SERVER.receivedAcceptHeaders()).isNotEmpty();
+    }
+
+    private String presentationWithStatus(String statusListUrl) {
+        var vcJwt = JwtCreationUtils.createJwt(vcIssuerKey, issuerId, "degreeSub", holderId,
+                Map.of("vc", asMap(TestData.MEMBERSHIP_CREDENTIAL_WITH_STATUS.formatted(issuerId, holderId, statusListUrl))));
+        return JwtCreationUtils.createJwt(vpHolderKey, holderId, null, "bdrs-server-audience",
+                Map.of("vp", asMap(VP_CONTENT_EXAMPLE.formatted(holderId, "\"" + vcJwt + "\""))));
     }
 
     // registers a DidResolver for the "web" method. this method has to be called from a test method!

@@ -209,6 +209,10 @@ spec:
               value: {{ $issuer | quote }}
             {{- end }}
             {{- end }}
+            {{- with .Values.server.revocationMimetype }}
+            - name: "EDC_IAM_CREDENTIAL_REVOCATION_MIMETYPE"
+              value: {{ join "," . | quote }}
+            {{- end }}
 
             ######################################
             ## Additional environment variables ##

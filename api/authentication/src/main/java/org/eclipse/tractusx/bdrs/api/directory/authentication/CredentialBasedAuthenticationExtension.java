@@ -47,7 +47,7 @@ import org.eclipse.edc.verifiablecredentials.jwt.JwtPresentationVerifier;
 import org.eclipse.edc.web.spi.WebService;
 
 import java.time.Clock;
-import java.util.List;
+import java.util.Arrays;
 
 import static org.eclipse.edc.spi.constants.CoreConstants.JSON_LD;
 
@@ -60,11 +60,12 @@ public class CredentialBasedAuthenticationExtension implements ServiceExtension 
     public static final String EXTENSION_NAME = "Directory API Authentication Extension";
 
     private static final long DEFAULT_REVOCATION_CACHE_VALIDITY_MILLIS = 15 * 60 * 1000L;
+    private static final String DEFAULT_REVOCATION_MIMETYPE = "application/json";
     private static final String DIRECTORY_CONTEXT = "directory";
 
     @Setting(key = "edc.iam.credential.revocation.cache.validity", description = "Validity period of cached StatusList2021 credential entries in milliseconds.", defaultValue = DEFAULT_REVOCATION_CACHE_VALIDITY_MILLIS + "")
     private long revocationCacheValidity;
-    @Setting(key = "edc.iam.credential.revocation.mimetype", description = "A comma-separated list of accepted content types of the revocation list credential.", defaultValue = "*/*")
+    @Setting(key = "edc.iam.credential.revocation.mimetype", description = "A comma-separated list of accepted content types of the revocation list credential. Only 'application/json' is parsed as JSON.", defaultValue = DEFAULT_REVOCATION_MIMETYPE)
     private String contentTypes;
 
     @Inject
@@ -101,7 +102,7 @@ public class CredentialBasedAuthenticationExtension implements ServiceExtension 
         var jwtVerifier = new JwtPresentationVerifier(typeManager, JSON_LD, tokenValidationService, rulesRegistry, didPublicKeyResolver);
         var presentationVerifier = new MultiFormatPresentationVerifier(jwtVerifier);
 
-        var acceptedContentTypes = List.of(contentTypes.split(","));
+        var acceptedContentTypes = Arrays.stream(contentTypes.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList();
         revocationServiceRegistry.addService(StatusList2021Status.TYPE, new StatusList2021RevocationService(typeManager.getMapper(), revocationCacheValidity, acceptedContentTypes, httpClient, tokenValidationService, didPublicKeyResolver));
         revocationServiceRegistry.addService(BitstringStatusListStatus.TYPE, new BitstringStatusListRevocationService(typeManager.getMapper(), revocationCacheValidity, acceptedContentTypes, httpClient, tokenValidationService, didPublicKeyResolver));
         var validationService = new VerifiableCredentialValidationServiceImpl(presentationVerifier, trustedIssuerRegistry, revocationServiceRegistry, clock, typeManager.getMapper());
