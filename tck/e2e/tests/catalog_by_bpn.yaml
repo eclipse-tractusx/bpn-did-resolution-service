@@ -23,7 +23,7 @@ namespace: bpn-did-resolution-service-e2e
 id: catalog-by-bpn
 
 metadata:
-  name: "A partner reaches the provider's catalog with nothing but its BPN"
+  name: "A partner reaches the provider's catalog by BPN"
   version: "v0.1.0"
   description: "Publish an offer and validate the catalog reached through BPN discovery."
 
@@ -75,6 +75,7 @@ execution:
     name: Query the catalog by provider BPN and asset ID
     with:
       bpnl: "${{ env.sut_bpnl }}"
+      counter_party_address: "${{ infrastructure.sut.connector.dsp_url }}"
       filters:
         - operand_left: https://w3id.org/edc/v0.0.1/ns/id
           operator: "="

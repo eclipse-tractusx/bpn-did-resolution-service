@@ -33,6 +33,7 @@ execution:
     name: Discover the provider connector by BPN
     with:
       bpnl: "${{ env.sut_bpnl }}"
+      counter_party_address: "${{ infrastructure.sut.connector.dsp_url }}"
     returns:
       counter_party_address:
         type: string

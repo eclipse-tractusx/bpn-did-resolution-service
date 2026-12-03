@@ -39,6 +39,8 @@ dataspace:
   ecosystem: Catena-X
   version: saturn
 
+# SDK 0.8.5 requires a DSP address for version discovery. The tests use the
+# infrastructure binding and still resolve the counterparty DID from its BPN.
 infrastructure:
   engine:
     connector:
@@ -131,10 +133,10 @@ tests:
   - id: bpn_resolves_to_the_provider.yaml
     name: "The provider's BPN resolves to the provider's identity"
   - id: catalog_by_bpn.yaml
-    name: "A partner reaches the provider's catalog with nothing but its BPN"
+    name: "A partner reaches the provider's catalog by BPN"
   - id: unknown_offer_by_bpn_is_not_found.yaml
     name: "An offer that was never published is not found by BPN either"
   - id: full_exchange_by_bpn.yaml
-    name: "A partner who knows only a BPN gets the data"
+    name: "A partner uses a BPN to get the data"
   - id: both_directory_entries_resolve.yaml
     name: "Every participant's BPN resolves to its own connector"
