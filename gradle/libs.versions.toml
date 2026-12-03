@@ -6,7 +6,7 @@ edc = "0.18.2"
 edc-build = "1.5.5"
 nimbus = "10.10"
 restAssured = "6.3.0"
-postgres = "42.7.14"
+postgres = "42.7.15"
 flyway = "13.13.0"
 
 
