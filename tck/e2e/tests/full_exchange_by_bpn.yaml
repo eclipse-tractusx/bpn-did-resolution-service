@@ -1,0 +1,129 @@
+#################################################################################
+# Copyright (c) 2026 Contributors to the Eclipse Foundation
+#
+# See the NOTICE file(s) distributed with this work for additional
+# information regarding copyright ownership.
+#
+# This program and the accompanying materials are made available under the
+# terms of the Apache License, Version 2.0 which is available at
+# https://www.apache.org/licenses/LICENSE-2.0.
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+# License for the specific language governing permissions and limitations
+# under the License.
+#
+# SPDX-License-Identifier: Apache-2.0
+
+kind: test
+syntax: v1-alpha
+
+namespace: bpn-did-resolution-service-e2e
+id: full-exchange-by-bpn
+
+metadata:
+  name: "A partner who knows only a BPN gets the data"
+  version: "v0.1.0"
+  description: "Discover, negotiate and transfer a specific asset by BPN, then fetch its data."
+
+setup:
+  - id: create_access_policy
+    uses: connector/provider/create_policy
+    name: Create the access policy
+    with:
+      policy: "${{ env.access_policy }}"
+    returns:
+      policy_id:
+        type: string
+
+  - id: create_usage_policy
+    uses: connector/provider/create_policy
+    name: Create the usage policy
+    with:
+      policy: "${{ env.usage_policy }}"
+    returns:
+      policy_id:
+        type: string
+
+  - id: create_asset
+    uses: connector/provider/create_asset
+    name: Create the data asset
+    with:
+      asset:
+        asset_id: bpn-did-resolution-service-e2e-exchange-asset
+        base_url: "${{ env.product_internal_url }}"
+    returns:
+      asset_id:
+        type: string
+
+  - id: create_contract
+    uses: connector/provider/create_contract_definition
+    name: Publish the offer under both policies
+    with:
+      contract_definition_id: bpn-did-resolution-service-e2e-exchange-contract
+      access_policy_id: "${{ setup.create_access_policy.policy_id }}"
+      contract_policy_id: "${{ setup.create_usage_policy.policy_id }}"
+      asset_id: "${{ setup.create_asset.asset_id }}"
+    returns:
+      contract_definition_id:
+        type: string
+
+execution:
+  - id: exchange
+    uses: connector/consumer/do_dsp_with_bpnl
+    name: Negotiate and transfer the published asset by BPN
+    with:
+      bpnl: "${{ env.sut_bpnl }}"
+      filters:
+        - operand_left: https://w3id.org/edc/v0.0.1/ns/id
+          operator: "="
+          operand_right: "${{ setup.create_asset.asset_id }}"
+      expected_policies: "${{ env.usage_policy }}"
+    returns:
+      dataplane_url:
+        type: string
+      edr_token:
+        type: string
+    validate:
+      - uses: validate/assert
+        with: { input: dataplane_url, operator: not_empty }
+      - uses: validate/assert
+        with: { input: edr_token, operator: not_null }
+
+  - id: fetch_data
+    uses: connector/dataplane/http_request
+    name: Fetch the data from the configured backend through the data plane
+    with:
+      dataplane_url: "${{ execution.exchange.dataplane_url }}"
+      edr_token: "${{ execution.exchange.edr_token }}"
+    validate:
+      - uses: validate/assert
+        with: { input: status_code, operator: equals, value: 200 }
+      - uses: validate/assert
+        with: { input: body, operator: not_empty }
+
+teardown:
+  - id: delete_contract
+    uses: connector/provider/delete_contract_definition
+    name: Withdraw the offer
+    with:
+      contract_definition_id: "${{ setup.create_contract.contract_definition_id }}"
+
+  - id: delete_asset
+    uses: connector/provider/delete_asset
+    name: Remove the data asset
+    with:
+      asset_id: "${{ setup.create_asset.asset_id }}"
+
+  - id: delete_usage_policy
+    uses: connector/provider/delete_policy
+    name: Remove the usage policy
+    with:
+      policy_id: "${{ setup.create_usage_policy.policy_id }}"
+
+  - id: delete_access_policy
+    uses: connector/provider/delete_policy
+    name: Remove the access policy
+    with:
+      policy_id: "${{ setup.create_access_policy.policy_id }}"
