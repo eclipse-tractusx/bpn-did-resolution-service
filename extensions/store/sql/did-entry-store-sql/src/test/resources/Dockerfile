@@ -1,2 +1,2 @@
-FROM postgres:18.6-alpine
+FROM postgres:19.0-alpine
 USER "Dummy"
