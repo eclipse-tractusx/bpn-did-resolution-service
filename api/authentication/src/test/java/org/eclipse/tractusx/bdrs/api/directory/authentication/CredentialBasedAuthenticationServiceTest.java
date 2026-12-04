@@ -29,7 +29,9 @@ import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import org.eclipse.edc.iam.verifiablecredentials.spi.VerifiableCredentialValidationService;
+import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialFormat;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.CredentialSubject;
+import org.eclipse.edc.iam.verifiablecredentials.spi.model.DataModelVersion;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.Issuer;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiableCredential;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.VerifiablePresentation;
@@ -52,6 +54,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.mock;
@@ -235,6 +238,45 @@ class CredentialBasedAuthenticationServiceTest {
 
         assertThat(service.isAuthenticated(Map.of("Authorization", List.of("Bearer " + signedJwt("test-audience"))))).isFalse();
         verify(monitor).warning("Error validating BDRS client VP: no membership credential");
+    }
+
+    @Test
+    void isAuthenticated_vcdm20Presentation_validatedAsVc20Jose() {
+        var vp = presentationWithCredential(DataModelVersion.V_2_0);
+        when(typeTransformerRegistry.transform(any(), eq(VerifiablePresentation.class))).thenReturn(Result.success(vp));
+        when(validationService.validate(anyList(), any(), any(CredentialValidationRule[].class))).thenReturn(Result.success());
+
+        assertThat(service.isAuthenticated(Map.of("Authorization", List.of("Bearer " + signedJwt("test-audience"))))).isTrue();
+        verify(validationService).validate(argThat(containers -> containers.size() == 1 && containers.get(0).format() == CredentialFormat.VC2_0_JOSE),
+                eq("test-audience"), any(CredentialValidationRule[].class));
+    }
+
+    @Test
+    void isAuthenticated_vcdm11Presentation_validatedAsVc10Jwt() {
+        var vp = presentationWithCredential(DataModelVersion.V_1_1);
+        when(typeTransformerRegistry.transform(any(), eq(VerifiablePresentation.class))).thenReturn(Result.success(vp));
+        when(validationService.validate(anyList(), any(), any(CredentialValidationRule[].class))).thenReturn(Result.success());
+
+        assertThat(service.isAuthenticated(Map.of("Authorization", List.of("Bearer " + signedJwt("test-audience"))))).isTrue();
+        verify(validationService).validate(argThat(containers -> containers.size() == 1 && containers.get(0).format() == CredentialFormat.VC1_0_JWT),
+                eq("test-audience"), any(CredentialValidationRule[].class));
+    }
+
+    private VerifiablePresentation presentationWithCredential(DataModelVersion version) {
+        var credential = VerifiableCredential.Builder.newInstance()
+                .id("credential-id")
+                .type("MembershipCredential")
+                .credentialSubject(CredentialSubject.Builder.newInstance()
+                        .claim("holderIdentifier", "BPNL000000000001")
+                        .build())
+                .issuer(new Issuer("did:example:issuer"))
+                .issuanceDate(Instant.parse("2024-01-01T00:00:00Z"))
+                .build();
+        return VerifiablePresentation.Builder.newInstance()
+                .type("VerifiablePresentation")
+                .credentials(List.of(credential))
+                .dataModelVersion(version)
+                .build();
     }
 
     private VerifiablePresentation presentationWithCredential() {

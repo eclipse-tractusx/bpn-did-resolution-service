@@ -28,7 +28,6 @@ import org.eclipse.edc.iam.decentralizedclaims.service.verification.MultiFormatP
 import org.eclipse.edc.iam.decentralizedclaims.spi.SecureTokenService;
 import org.eclipse.edc.iam.did.spi.resolution.DidPublicKeyResolver;
 import org.eclipse.edc.iam.verifiablecredentials.VerifiableCredentialValidationServiceImpl;
-import org.eclipse.edc.iam.verifiablecredentials.revocation.bitstring.BitstringStatusListRevocationService;
 import org.eclipse.edc.iam.verifiablecredentials.revocation.statuslist2021.StatusList2021RevocationService;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.RevocationServiceRegistry;
 import org.eclipse.edc.iam.verifiablecredentials.spi.model.revocation.bitstringstatuslist.BitstringStatusListStatus;
@@ -45,6 +44,7 @@ import org.eclipse.edc.token.spi.TokenValidationRulesRegistry;
 import org.eclipse.edc.token.spi.TokenValidationService;
 import org.eclipse.edc.transform.spi.TypeTransformerRegistry;
 import org.eclipse.edc.verifiablecredentials.jwt.JwtPresentationVerifier;
+import org.eclipse.edc.verifiablecredentials.jwt.Vcdm20JosePresentationVerifier;
 import org.eclipse.edc.web.spi.WebService;
 
 import java.time.Clock;
@@ -68,6 +68,8 @@ public class CredentialBasedAuthenticationExtension implements ServiceExtension 
     private long revocationCacheValidity;
     @Setting(key = "edc.iam.credential.revocation.mimetype", description = "A comma-separated list of accepted content types of the revocation list credential. Only 'application/json' is parsed as JSON.", defaultValue = DEFAULT_REVOCATION_MIMETYPE)
     private String contentTypes;
+    @Setting(key = "edc.iam.presentation.binding.required", description = "Rejects VCDM 2.0 presentations that are not bound to an audience ('aud'). If disabled, the audience is only checked when present.", defaultValue = "false")
+    private boolean requirePresentationBinding;
 
     @Inject
     private WebService webService;
@@ -101,11 +103,16 @@ public class CredentialBasedAuthenticationExtension implements ServiceExtension 
     public void initialize(ServiceExtensionContext context) {
         // the DidPublicKeyResolver has a dependency onto the KeyParserRegistry, so that must be created in a separate ext -> KeyParserRegistryExtension
         var jwtVerifier = new JwtPresentationVerifier(typeManager, JSON_LD, tokenValidationService, rulesRegistry, didPublicKeyResolver);
-        var presentationVerifier = new MultiFormatPresentationVerifier(jwtVerifier);
+        // VCDM 2.0 presentations secured with JOSE, as IdentityHub 1.0 issues them (enveloped credentials)
+        var vcdm20Verifier = new Vcdm20JosePresentationVerifier(context.getMonitor(), tokenValidationService, rulesRegistry, didPublicKeyResolver, requirePresentationBinding);
+        var presentationVerifier = new MultiFormatPresentationVerifier(jwtVerifier, vcdm20Verifier);
 
         var acceptedContentTypes = Arrays.stream(contentTypes.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList();
         revocationServiceRegistry.addService(StatusList2021Status.TYPE, new StatusList2021RevocationService(typeManager.getMapper(), revocationCacheValidity, acceptedContentTypes, httpClient, tokenValidationService, didPublicKeyResolver));
-        revocationServiceRegistry.addService(BitstringStatusListStatus.TYPE, new BitstringStatusListRevocationService(typeManager.getMapper(), revocationCacheValidity, acceptedContentTypes, httpClient, tokenValidationService, didPublicKeyResolver));
+        // reads VCDM 1.1 and VCDM 2.0 (application/vc+jwt) status list credentials
+        var bitstringRevocationService = new Vcdm20BitstringStatusListRevocationService(typeManager.getMapper(), revocationCacheValidity,
+                acceptedContentTypes, httpClient, tokenValidationService, didPublicKeyResolver, clock);
+        revocationServiceRegistry.addService(BitstringStatusListStatus.TYPE, bitstringRevocationService);
         var validationService = new VerifiableCredentialValidationServiceImpl(presentationVerifier, trustedIssuerRegistry, revocationServiceRegistry, clock, typeManager.getMapper());
 
         var authService = new CredentialBasedAuthenticationService(context.getMonitor(), typeManager.getMapper(), validationService, typeTransformerRegistry);
