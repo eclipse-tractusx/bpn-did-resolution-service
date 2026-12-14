@@ -29,6 +29,7 @@ dependencies {
     implementation(libs.swagger.annotations)
 
     testImplementation(libs.restAssured)
+    testImplementation(libs.restAssured.jsonPath)
     testImplementation(testFixtures(libs.edc.core.jersey))
 }
 
