@@ -6,3 +6,7 @@ openApiSpecs:
 - "https://eclipse-tractusx.github.io/bpn-did-resolution-service/openapi/management-api/0.6.0/management-api.yaml"
 - "https://eclipse-tractusx.github.io/bpn-did-resolution-service/openapi/directory-api/0.5.7/directory-api.yaml"
 - "https://eclipse-tractusx.github.io/bpn-did-resolution-service/openapi/management-api/0.5.7/management-api.yaml"
+e2eTests:
+  - name: "BPN-DID Resolution Service E2E test"
+    path: "tck/e2e"
+    workflow: ".github/workflows/e2e-test.yml"
