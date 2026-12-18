@@ -4,7 +4,7 @@ format.version = "1.1"
 [versions]
 edc = "0.18.2"
 edc-build = "1.5.6"
-nimbus = "10.11"
+nimbus = "10.11.1"
 restAssured = "7.0.0"
 postgres = "42.7.15"
 flyway = "13.13.0"
