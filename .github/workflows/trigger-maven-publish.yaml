@@ -81,7 +81,7 @@ jobs:
 
           grep version gradle.properties | (echo -n "Publishing using " && cat)
 
-      - uses: eclipse-edc/.github/.github/actions/publish-maven-artifacts@4dc2c71ae9a571f87305435ecf60ce8b20d84ffa # main
+      - uses: eclipse-edc/.github/.github/actions/publish-maven-artifacts@b80cd961a705a383c3ee6342fbdf947f5c0ab351 # main
         with:
           gpg-private-key: ${{ secrets.ORG_GPG_PRIVATE_KEY }}
           gpg-passphrase: ${{ secrets.ORG_GPG_PASSPHRASE }}
