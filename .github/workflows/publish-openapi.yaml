@@ -29,4 +29,4 @@ permissions:
 
 jobs:
   publish:
-    uses: eclipse-edc/.github/.github/workflows/publish-openapi-ui.yml@b80cd961a705a383c3ee6342fbdf947f5c0ab351 # main
+    uses: eclipse-edc/.github/.github/workflows/publish-openapi-ui.yml@f02683df82a898163f9a25ce2c830700d33136e4 # main
